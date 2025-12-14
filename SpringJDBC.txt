@@ -1,0 +1,138 @@
+Spring JDBC:
+
+	-> What is SpringJDBC & Why we should use Spring JDBC over JDBC?
+		- Spring JDBC is a powerful mechanism to connect to the database and execute SQL queries.
+		|--------------------------------------------------------------------------------------------------------------------------------------------
+		| JDBC																| SpringJDBC															|
+		|--------------------------------------------------------------------------------------------------------------------------------------------
+		| Easier for beginners												| Requires Spring knowledge												|
+		| Slower development speed											| Faster development speed												|
+		| Low-level Java API to interact with databases						| Higher-level abstraction built on top of JDBC							|
+		| Large amount of code (connection, statement, result set, close)	| Minimal code (Spring handles resource management)						|
+		| Developer must manually open & close connections					| Spring automatically manages connections								|
+		| Must explicitly close ResultSet, Statement, Connection			| Automatically closed by Spring										|
+		| Uses checked SQLException											| Converts to unchecked DataAccessException hierarchy					|
+		| Thread safety is developers responsibilty							| JdbcTemplate is thread-safe											|
+		| Each time write business logic									| Write once use multple times											|
+		---------------------------------------------------------------------------------------------------------------------------------------------
+		
+	-> Creating Project for SpringJDBC:
+		1. Open IDE.
+		2. File -> New -> Others
+		3. Search for Maven project and select it then click on next.
+		4. Catlog = internal & Filter = QuickStart then click on next.
+		5. Group id = (similar to package) & Artifact id = (similar to project name) & packege = (root package name) then click on finish.
+		6. Find pom.xml it contains all the dependencies.
+		7. Go to https://mvnrepository.com/ and copy dependencies then paste it in pom.xml
+		8. update project to download dependencies in your project.
+		(For springJDBC dependencies : Spring core, spring context, spring JDBC & SQL connector
+		Make sure versions of Spring core, spring context & spring JDBC are same.)
+		
+	-> Important classes and interfaces in SpringJDBC
+		
+		1. JdbcTemplate
+			- JdbcTemplate is a class in org.springframework.jdbc.core package.
+			- It simplifies database access by removing boilerplate JDBC code and handling resource management automatically.
+			- JdbcTemplate is a Spring-provided helper class that wraps JDBC and simplifies database operations such as insert, update, delete, and select.
+			- It internally handles Opening & closing connections, Creating statements, Handling exceptions & Cleaning resources.
+			- It Creates PreparedStatement internally.
+				
+		2. DataSource
+			- DataSource is an interface that represents a source of database connections.
+			- It stores data like connection url, username & password.
+			
+		3. DriverManagerDataSource
+			- DriverManagerDataSource is a concrete implementation of DataSource provided by Spring.
+			- It uses Uses DriverManager internally.
+			- It creates a new connection every time.
+		
+	-> Basic CRUD operation in SpringJDBC
+		
+		- Common steps:
+			step 1 : Create a bean of DriverManagerDataSource in configuration file.
+						<bean name="___" class="org.springframework.jdbc.datasource.DriverManagerDataSource" 
+							p:driverClassName="com.mysql.cj.jdbc.Driver"
+							p:url="jdbc:mysql://localhost:3306/___"
+							p:username="___"
+							p:password="___"
+						/>
+			step 2 : Create a bean of JDBCTemplate and inject DriverManagerDataSource bean in it.
+						<bean name="JDBCTemplate" class="org.springframework.jdbc.core.JdbcTemplate" p:dataSource-ref="ds"/>
+			
+			1. Create/Insert
+				step 1 : Create an object of any child class of ApplicationContext.
+				step 2 : Get JDBCTemplate bean with the help of getBean().
+				step 3 : Invoke update(___) with the help of JDBCTemplate object and pass the SQL query as an argument and its returns int (numbers of rows affected), There are two ways of doing this.
+						way 1 - Similer to statement in JDBC
+								jdbcTemplate.execute("insert into tableName values(value1, value2, valueN)");
+						way 2 - Similer to preparedStatement in JDBC
+								jdbcTemplate.update("insert into tableName values(?, ?, ?)", value1, value2, valueN);
+			
+			2. Read/Fetch
+			
+				- RowMapper
+					. It is an interface, It converts resultset object into our required bean object.
+					. It simply works like an ORM.
+					. It helps to map the columns of database with bean fields.
+					. In hibernate and JPA it is done by ORM automatically, but in Spring-provided we have to do it manually by giving implementation of RowMapper interface which will contain mapping.
+			
+				- Fetch single object
+					step 1 : Create an object of any child class of ApplicationContext.
+					step 2 : Get JDBCTemplate bean with the help of getBean().
+					step 3 : Invoke update(___) with the help of JDBCTemplate object and pass the SQL query as an argument and its returns int (numbers of rows affected), There are two ways of doing this.
+					step 4 : Create a class which implements RowMapper interface and give generic type of bean class while implementing.
+					step 5 : Implement unimplemented methods,
+								Example : there is a bean called student with 3 fields id, name, & city so implementation will looks like
+											
+											public class RowMapperImpl implements RowMapper<Student>{
+												@Override
+												public Student mapRow(ResultSet rs, int rowNum) throws SQLException {													
+													Student s = new Student();													
+														s.setId(rs.getInt(1));
+														s.setName(rs.getString(2));
+														s.setCity(rs.getString(3));													
+													return s;
+												}
+											}
+											
+					step 6 : Invoke querForObject method with the help og JdbcTemplate object, it'll take 3 arguments one is query, second is RowMapper object and third is id to find data in DB.
+					step 7 : querForObject method will return bean type of object with fetched data from DB. If the generic was not set of type bean while imolementing then the object will be of Object type.
+			
+					(Instead of creating implementation class we can use annonymous inner class. But implementation class of option is better because it can be used several times after writing once.)
+					
+					follow same steps till step 3.
+					step 4 : Student s = jdbcTemplate.queryForObject("select * from student where id=?", new RowMapper<Student>() {
+								@Override
+								public Student mapRow(ResultSet rs, int rowNum) throws SQLException {
+									Student s = new Student();
+										s.setId(rs.getInt(1));
+										s.setName(rs.getString(2));
+										s.setCity(rs.getString(3));
+									return s;
+								}
+							},101);
+					step 5 : In this case rule is also same for generic type.
+					
+				- Fetch all objects
+				
+					step 1 : Create an object of any child class of ApplicationContext.
+					step 2 : Get JDBCTemplate bean with the help of getBean().
+					step 3 : Invoke query(___ , ___) method with the help of jdbcTemplate object, it will take query and RowMapperImpl object as argument and returns list of Student
+			
+			3. Update
+				step 1 : Create an object of any child class of ApplicationContext.
+				step 2 : Get JDBCTemplate bean with the help of getBean().
+				step 3 : Invoke update(___) with the help of JDBCTemplate object and pass the SQL query as an argument and its returns int (numbers of rows affected), There are two ways of doing this.
+						way 1 - Similer to statement in JDBC
+								jdbcTemplate.update("update student set city='value' where id=value; ");
+						way 2 - Similer to preparedStatement in JDBC
+								jdbcTemplate.update("update student set city=? where id=?", value, value);
+								
+			4. Delete/Remove
+				step 1 : Create an object of any child class of ApplicationContext.
+				step 2 : Get JDBCTemplate bean with the help of getBean().
+				step 3 : Invoke update(___) with the help of JDBCTemplate object and pass the SQL query as an argument and its returns int (numbers of rows affected), There are two ways of doing this.
+						way 1 - Similer to statement in JDBC
+								jdbcTemplate.execute("delete from student where id=value");
+						way 2 - Similer to preparedStatement in JDBC
+								jdbcTemplate.update("delete from student where id=?", value);
